@@ -90,6 +90,9 @@ $routes->post('/peminjaman-ruang-opd/bayar', 'PeminjamanRuangOpdController::pay'
 $routes->get('/verifikasi-peminjaman-ruang', 'VerifikasiPeminjamanRuangController::index', ['filter' => 'role:admin']);
 $routes->match(['get', 'post'], '/verifikasi-peminjaman-ruang/data', 'VerifikasiPeminjamanRuangController::getData', ['filter' => 'role:admin']);
 $routes->get('/verifikasi-peminjaman-ruang/detail/(:num)', 'VerifikasiPeminjamanRuangController::detail/$1', ['filter' => 'role:admin']);
+$routes->get('/verifikasi-peminjaman-ruang/edit/(:num)', 'VerifikasiPeminjamanRuangController::edit/$1', ['filter' => 'role:admin']);
+$routes->post('/verifikasi-peminjaman-ruang/timeline', 'VerifikasiPeminjamanRuangController::timeline', ['filter' => 'role:admin']);
+$routes->post('/verifikasi-peminjaman-ruang/update-edit', 'VerifikasiPeminjamanRuangController::updateEdit', ['filter' => 'role:admin']);
 $routes->get('/verifikasi-peminjaman-ruang/cetak/(:num)', 'VerifikasiPeminjamanRuangController::cetak/$1', ['filter' => 'role:admin']);
 $routes->post('/verifikasi-peminjaman-ruang/update', 'VerifikasiPeminjamanRuangController::update', ['filter' => 'role:admin']);
 $routes->post('/verifikasi-peminjaman-ruang/batal', 'VerifikasiPeminjamanRuangController::cancel', ['filter' => 'role:admin']);

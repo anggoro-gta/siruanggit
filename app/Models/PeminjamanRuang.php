@@ -13,6 +13,14 @@ class PeminjamanRuang extends Model
     protected $useTimestamps = false;
     // protected $allowedFields = ['email', 'username'];
 
+    private function isAdmin(): bool
+    {
+        $user = service('authentication')->user();
+
+        return $user !== null
+            && service('authorization')->inGroup('admin', $user->id);
+    }
+
     protected $allowedFields = [
         'nopinjam',
         'tglpinjam',
@@ -110,6 +118,13 @@ class PeminjamanRuang extends Model
 
         if ($tanggalSelesai !== '') {
             $builder->where('tb_pinjamruang.tglpinjam <=', $tanggalSelesai . ' 23:59:59');
+        }
+
+        if($this->isAdmin()){
+            $builder->groupStart()
+                ->whereNotIn('tb_pinjamruang.isverifikasi', ['0', '2'])
+                ->orWhere('tb_pinjamruang.isverifikasi IS NULL', null, false)
+            ->groupEnd();
         }
 
         if (in_array($status, ['pending'], true)) {

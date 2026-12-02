@@ -1,7 +1,141 @@
 <?= $this->extend('layouts/template_landing'); ?>
 <?= $this->section('content'); ?>
+<style>
+ /* Hilangkan batas container Bootstrap */
+#hero > .container {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+}
+/* ========================================
+   HERO SLIDER
+======================================== */
+
+#hero {
+    padding-top: 95px !important;
+}
+
+#hero > .container {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+}
+
+
+/* Container utama slider */
+#heroSlideshow,
+#hero .hero-carousel {
+    width: 100vw;
+    max-width: 100vw;
+
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    margin-top: 20px;
+
+    /* tinggi slider */
+    height: 620px;
+
+    /* jangan gunakan padding di container utama */
+    padding: 0;
+
+    background: #808080;
+
+    border-radius: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+
+/* Area slide */
+#hero .carousel-inner {
+    width: 100%;
+    height: 100%;
+}
+
+
+/* Setiap item */
+#hero .carousel-item {
+    width: 100%;
+    height: 100%;
+}
+
+
+/* Row Bootstrap */
+#hero .carousel-item .row {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+
+/* Column Bootstrap */
+#hero .carousel-item .col-lg-12 {
+    width: 100%;
+    height: 100%;
+
+    /*
+     * atas    10px
+     * kanan   10px
+     * bawah   40px untuk indikator
+     * kiri    10px
+     */
+    padding: 10px 10px 40px 10px;
+}
+
+
+/* Wrapper gambar */
+#hero .hero-image {
+    width: 100%;
+    height: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    overflow: hidden;
+}
+
+
+/* Gambar */
+#hero .hero-image img,
+#hero .hero-slider-image {
+    display: block;
+
+    width: 100% !important;
+    height: 100% !important;
+
+    max-width: none !important;
+    max-height: none !important;
+
+    margin: 0;
+    padding: 0;
+
+    object-fit: cover;
+    object-position: center;
+}
+
+
+/* Navigasi */
+#hero .carousel-control-prev,
+#hero .carousel-control-next {
+    width: 4%;
+}
+
+
+/* Indicator */
+#hero .carousel-indicators {
+    bottom: 8px;
+    margin-bottom: 0;
+}
+
+
+body {
+    overflow-x: hidden;
+}
+</style>
 <!-- Hero Section -->
-    <section id="hero" class="hero section">
+    <section id="hero" class="hero section p-0">
 
       <div class="container" data-aos="fade-up" data-aos-delay="100">
       <?php $slidercount = count($sliderdata); ?>

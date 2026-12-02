@@ -274,8 +274,8 @@
                         <option value="all">Semua</option>
                         <option value="pending">Belum Verifikasi</option>
                         <option value="1">Disetujui</option>
-                        <option value="0">Ditolak</option>
-                        <option value="2">Dibatalkan</option>
+                        <!-- <option value="0">Ditolak</option>
+                        <option value="2">Dibatalkan</option> -->
                     </select>
                 </div>
                 <button type="button" id="filterTanggal" class="btn btn-primary">Filter</button>

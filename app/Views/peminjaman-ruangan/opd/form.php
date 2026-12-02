@@ -1,4 +1,4 @@
-<?= $this->extend('layouts/template_opd'); ?>
+<?= $this->extend(($adminLimited ?? false) ? 'layouts/template' : 'layouts/template_opd'); ?>
 
 <?= $this->section('csskhusus'); ?>
 <style>
@@ -74,6 +74,24 @@
         margin-top: .15rem;
     }
 
+    #timeline-list .timeline-item.current-booking {
+        border-left-color: #696cff !important;
+        background-color: #eef0ff !important;
+    }
+
+    #timeline-list .timeline-current-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        margin-bottom: .5rem;
+        padding: .2rem .5rem;
+        border-radius: 999px;
+        color: #696cff;
+        background-color: #dcddff;
+        font-size: .75rem;
+        font-weight: 600;
+    }
+
     #timeline-range {
         font-size: .78rem;
         line-height: 1.4;
@@ -119,6 +137,7 @@
 
 <?= $this->section('content'); ?>
 <?php $errors = session('errors') ?? []; ?>
+<?php $adminLimited = $adminLimited ?? false; ?>
 <?php
 $now = date('Y-m-d\TH:i');
 ?>
@@ -131,7 +150,7 @@ $now = date('Y-m-d\TH:i');
                     <div>
                         <h5 class="card-title"><?= $title ?></h5>
                     </div>
-                    <a href="<?= base_url('peminjaman-ruang-opd'); ?>" class="btn btn-secondary">
+                    <a href="<?= base_url($adminLimited ? 'verifikasi-peminjaman-ruang' : 'peminjaman-ruang-opd'); ?>" class="btn btn-secondary">
                         <i class="bx bx-arrow-back me-1"></i> Kembali
                     </a>
                 </div>
@@ -299,10 +318,29 @@ $now = date('Y-m-d\TH:i');
 <?= $this->endSection(); ?>
 
 <?= $this->section('javascriptkhusus'); ?>
+<?php if ($adminLimited) : ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.querySelector('form');
+    if (!form) return;
+
+    form.querySelectorAll('input, textarea, select').forEach(function (field) {
+        if (!['id', 'tgljamacaramulai', 'tgljamacaraselesai', 'kode_ruang'].includes(field.id)) {
+            field.disabled = true;
+        }
+    });
+
+    const file = document.getElementById('filesuratpinjam');
+    if (file) file.closest('.mb-4')?.remove();
+    document.getElementById('accordionExample')?.closest('.accordion')?.remove();
+    document.getElementById('inlineCheckbox1')?.closest('.form-check')?.remove();
+});
+</script>
+<?php endif; ?>
 <script>
     const activemenu = document.querySelector('.active-menu-peminjaman-ruang-opd');
 
-    activemenu.classList.add('active');
+    activemenu?.classList.add('active');
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -363,7 +401,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         try {
-            const response = await fetch('<?= base_url('peminjaman-ruang-opd/timeline') ?>', {
+            const response = await fetch('<?= base_url($adminLimited ? 'verifikasi-peminjaman-ruang/timeline' : 'peminjaman-ruang-opd/timeline') ?>', {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
@@ -374,15 +412,20 @@ document.addEventListener('DOMContentLoaded', function () {
             const result = await response.json();
             if (!response.ok) throw new Error(result.message || 'Gagal memuat jadwal.');
 
-            if (!result.data.length) {
+            const currentId = String(document.getElementById('id')?.value || '');
+            const jadwalLain = result.data.filter(item => String(item.id || '') !== currentId);
+
+            if (!jadwalLain.length) {
                 setBentrok(false);
-                empty.style.display = '';
-                return;
+                if (!result.data.length) {
+                    empty.style.display = '';
+                    return;
+                }
             }
 
-            setBentrok(true);
+            setBentrok(jadwalLain.length > 0);
 
-            if (window.Swal) {
+            if (jadwalLain.length > 0 && window.Swal) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Jadwal bentrok',
@@ -391,8 +434,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
             }
 
-            list.innerHTML = result.data.map(item => `
-                <div class="timeline-item border-start border-3 border-primary py-2 mb-3" style="background-color: #f5f5f5;">
+            list.innerHTML = result.data.map(item => {
+                const isCurrent = String(item.id || '') === currentId;
+                return `
+                <div class="timeline-item border-start border-3 border-primary py-2 mb-3 ${isCurrent ? 'current-booking' : ''}" style="background-color: #f5f5f5;">
+                    ${isCurrent ? '<div class="timeline-current-badge"><i class="bx bxs-pin"></i> Sedang diedit</div>' : ''}
                     <div class="timeline-row">
                         <span class="timeline-icon">
                             <i class="bx bx-calendar"></i>
@@ -420,7 +466,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         </div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         } catch (error) {
             // Jika pengecekan gagal, jangan izinkan submit karena status
             // ketersediaan ruangan belum berhasil dipastikan.

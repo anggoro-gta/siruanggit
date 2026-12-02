@@ -356,7 +356,6 @@ class PeminjamanRuangOpdController extends BaseController
         $mulai = str_replace('T', ' ', trim((string) $this->request->getPost('mulai')));
         $selesai = str_replace('T', ' ', trim((string) $this->request->getPost('selesai')));
         $kodeRuang = trim((string) $this->request->getPost('kode_ruang'));
-        $excludeId = (int) $this->request->getPost('id');
 
         if (!$mulai || !$selesai || !$kodeRuang || strtotime($selesai) < strtotime($mulai)) {
             return $this->response->setStatusCode(422)->setJSON([
@@ -365,7 +364,7 @@ class PeminjamanRuangOpdController extends BaseController
         }
 
         return $this->response->setJSON([
-            'data' => $this->pinjam_ruang->getTimelineByRange($mulai, $selesai, $kodeRuang, $excludeId ?: null)
+            'data' => $this->pinjam_ruang->getTimelineByRange($mulai, $selesai, $kodeRuang, null)
         ]);
     }
 

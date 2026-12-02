@@ -24,7 +24,7 @@ class VerifikasiPeminjamanRuangController extends BaseController
         $data = [
             'title' => 'Verifikasi Peminjaman Ruang'
         ];
-
+        
         return view('peminjaman-ruangan/admin/index', $data);
     }
 
@@ -84,6 +84,7 @@ class VerifikasiPeminjamanRuangController extends BaseController
                 */
 
                 $urlDetail = base_url('verifikasi-peminjaman-ruang/detail/' . $id);
+                $urlEdit    = base_url('verifikasi-peminjaman-ruang/edit/' . $id);
                 $urlCetak  = base_url('verifikasi-peminjaman-ruang/cetak/' . $id);
 
 
@@ -142,6 +143,14 @@ class VerifikasiPeminjamanRuangController extends BaseController
                         title="Detail"
                         aria-label="Detail">
                             <i class="bx bx-detail"></i>
+                        </a>';
+
+                $btn .= '
+                        <a href="' . $urlEdit . '"
+                        class="btn btn-xs btn-outline-primary"
+                        title="Edit tanggal dan ruangan"
+                        aria-label="Edit tanggal dan ruangan">
+                            <i class="bx bx-edit"></i>
                         </a>';
 
                 if ($isVerifikasi === '1') {
@@ -332,6 +341,133 @@ class VerifikasiPeminjamanRuangController extends BaseController
         ]);
     }
 
+    public function edit($id)
+    {
+        $row = $this->pinjam_ruang->getById((int) $id);
+
+        if (!$row) {
+            return redirect()->to('/verifikasi-peminjaman-ruang')
+                ->with('error', 'Data peminjaman tidak ditemukan.');
+        }
+
+        return view('peminjaman-ruangan/opd/form', [
+            'title' => 'Edit Peminjaman Ruang',
+            'button' => 'Simpan Perubahan',
+            'url' => site_url('verifikasi-peminjaman-ruang/update-edit'),
+            'adminLimited' => true,
+            'id' => $row['id'],
+            'kode_dinas' => $row['kode_dinas'] ?? '',
+            'namaorganisasi' => $row['namaorganisasi'] ?? '',
+            'namapeminjam' => $row['namapeminjam'] ?? '',
+            'nohp' => $row['nohp'] ?? '',
+            'acara' => $row['acara'] ?? '',
+            'tgljamacaramulai' => date('Y-m-d\\TH:i', strtotime($row['tgljamacaramulai'])),
+            'tgljamacaraselesai' => date('Y-m-d\\TH:i', strtotime($row['tgljamacaraselesai'])),
+            'filesuratpinjam' => $row['filesuratpinjam'] ?? '',
+            'kode_ruang' => $row['kode_ruang'] ?? '',
+            'ref_ketentuan' => [],
+            'ref_ruang' => $this->ruang->getAll(),
+        ]);
+    }
+
+    public function timeline()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(400)->setJSON(['data' => []]);
+        }
+
+        $mulai = str_replace('T', ' ', trim((string) $this->request->getPost('mulai')));
+        $selesai = str_replace('T', ' ', trim((string) $this->request->getPost('selesai')));
+        $kodeRuang = trim((string) $this->request->getPost('kode_ruang'));
+
+        if ($mulai === '' || $selesai === '' || $kodeRuang === '') {
+            return $this->response->setJSON(['data' => []]);
+        }
+
+        return $this->response->setJSON([
+            'data' => $this->pinjam_ruang->getTimelineByRange(
+                $mulai,
+                $selesai,
+                $kodeRuang,
+                null
+            ),
+        ]);
+    }
+
+    public function updateEdit()
+    {
+        $id = (int) $this->request->getPost('id');
+        $mulai = str_replace('T', ' ', trim((string) $this->request->getPost('tgljamacaramulai')));
+        $selesai = str_replace('T', ' ', trim((string) $this->request->getPost('tgljamacaraselesai')));
+        $kodeRuang = trim((string) $this->request->getPost('kode_ruang'));
+
+        $rules = [
+            'id' => 'required|is_natural_no_zero',
+            'tgljamacaramulai' => 'required',
+            'tgljamacaraselesai' => 'required',
+            'kode_ruang' => 'required',
+        ];
+
+        if (!$id || !$this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        if (!strtotime($mulai) || !strtotime($selesai) || strtotime($selesai) < strtotime($mulai)) {
+            return redirect()->back()->withInput()->with('errors', ['general' => 'Rentang tanggal tidak valid.']);
+        }
+
+        $db = \Config\Database::connect();
+        $lockName = 'pinjamruang:' . md5($kodeRuang);
+        $db->transBegin();
+        $locked = false;
+
+        try {
+            $q = $db->query('SELECT GET_LOCK(' . $db->escape($lockName) . ', 10) AS acquired');
+            if (!$q || (int) $q->getRow()->acquired !== 1) {
+                throw new \RuntimeException('Ruangan sedang diproses pengguna lain.');
+            }
+            $locked = true;
+
+            $existing = $this->pinjam_ruang->getById($id);
+            if (!$existing) {
+                throw new \RuntimeException('Data peminjaman tidak ditemukan.');
+            }
+
+            if ($this->pinjam_ruang->hasConflict($mulai, $selesai, $kodeRuang, $id)) {
+                throw new \RuntimeException('Ruangan sudah digunakan pada rentang waktu tersebut.');
+            }
+
+            $data = [
+                'tgljamacaramulai' => $mulai,
+                'tgljamacaraselesai' => $selesai,
+                'kode_ruang' => $kodeRuang,
+                'durasisewa' => $this->hitungDurasiSewa($mulai, $selesai),
+                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_by' => $this->userId,
+            ];
+
+            if (!$this->pinjam_ruang->update($id, $data)) {
+                throw new \RuntimeException('Gagal memperbarui tanggal dan ruangan.');
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Gagal menyimpan perubahan.');
+            }
+            $db->transCommit();
+
+            return redirect()->to('/verifikasi-peminjaman-ruang')
+                ->with('success', 'Tanggal acara dan ruangan berhasil diperbarui.');
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', $e->getMessage());
+            return redirect()->back()->withInput()->with('errors', ['general' => $e->getMessage()]);
+        } finally {
+            if ($locked) {
+                $db->query('SELECT RELEASE_LOCK(' . $db->escape($lockName) . ')');
+            }
+        }
+    }
+
     public function cetak($id)
     {
         $row = $this->pinjam_ruang->getById((int) $id);
@@ -513,6 +649,16 @@ class VerifikasiPeminjamanRuangController extends BaseController
 
             return redirect()->back()->withInput()->with('errors', ['general' => $e->getMessage()]);
         }
+    }
+
+    private function hitungDurasiSewa(string $mulai, string $selesai): int
+    {
+        $tanggalMulai = new \DateTimeImmutable($mulai);
+        $tanggalSelesai = new \DateTimeImmutable($selesai);
+
+        return (int) $tanggalMulai->setTime(0, 0)->diff(
+            $tanggalSelesai->setTime(0, 0)
+        )->days + 1;
     }
 
     private function parseNumber($value)
