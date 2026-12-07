@@ -139,7 +139,7 @@
 <?php $errors = session('errors') ?? []; ?>
 <?php $adminLimited = $adminLimited ?? false; ?>
 <?php
-$now = date('Y-m-d\TH:i');
+$now = $adminLimited ? '' : date('Y-m-d\TH:i');
 ?>
 <!-- Content Wrapper. Contains page content -->
 <div class="container-xxl flex-grow-1 container-p-y">
@@ -202,7 +202,7 @@ $now = date('Y-m-d\TH:i');
                                     class="form-control <?= isset($errors['tgljamacaramulai']) ? 'is-invalid' : '' ?>"
                                     id="tgljamacaramulai"
                                     name="tgljamacaramulai"
-                                    min="<?= $now ?>"
+                                    <?php if ($now !== '') : ?>min="<?= $now ?>"<?php endif; ?>
                                     required
                                     value="<?= esc(old('tgljamacaramulai', $tgljamacaramulai ?? '')) ?>"
                                 >
@@ -346,6 +346,7 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('DOMContentLoaded', function () {
     const mulai = document.getElementById('tgljamacaramulai');
     const selesai = document.getElementById('tgljamacaraselesai');
+    const adminMode = <?= $adminLimited ? 'true' : 'false' ?>;
     const ruang = document.getElementById('kode_ruang');
     const form = mulai ? mulai.closest('form') : null;
     const tombolSimpan = form ? form.querySelector('button[type="submit"]') : null;
@@ -521,6 +522,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function updateMinimalSelesai() {
+        if (adminMode) {
+            selesai.removeAttribute('min');
+            return;
+        }
+
         const waktuSekarang = getLocalDateTime();
 
         let minSelesai = waktuSekarang;
@@ -533,6 +539,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function updateMinimalMulai() {
+        if (adminMode) {
+            mulai.removeAttribute('min');
+            return;
+        }
+
         const waktuSekarang = getLocalDateTime();
 
         // Hanya membatasi pilihan, jangan menghapus nilai input
@@ -545,13 +556,13 @@ document.addEventListener('DOMContentLoaded', function () {
         mulai.setCustomValidity('');
         selesai.setCustomValidity('');
 
-        if (mulai.value && mulai.value < sekarang) {
+        if (!adminMode && mulai.value && mulai.value < sekarang) {
             mulai.setCustomValidity(
                 'Tanggal mulai tidak boleh sebelum waktu sekarang.'
             );
         }
 
-        if (selesai.value && selesai.value < sekarang) {
+        if (!adminMode && selesai.value && selesai.value < sekarang) {
             selesai.setCustomValidity(
                 'Tanggal selesai tidak boleh sebelum waktu sekarang.'
             );
