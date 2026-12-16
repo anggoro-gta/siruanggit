@@ -133,6 +133,67 @@
 body {
     overflow-x: hidden;
 }
+
+/* Filter ruang pada kalender */
+.calendar-filter-row {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 22px;
+}
+
+.calendar-room-filter {
+    width: min(100%, 520px);
+}
+
+.calendar-room-filter label {
+    display: block;
+    margin-bottom: 7px;
+    color: #294d73;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.calendar-room-select {
+    position: relative;
+}
+
+.calendar-room-select .bi-building {
+    position: absolute;
+    top: 50%;
+    left: 15px;
+    z-index: 2;
+    color: #2f6db2;
+    font-size: 1.05rem;
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.calendar-room-select select {
+    min-height: 48px;
+    padding-left: 42px;
+    border: 1px solid #d6e0eb;
+    border-radius: 12px;
+    background-color: #fff;
+    color: #294d73;
+    font-weight: 600;
+    box-shadow: 0 5px 15px rgba(40, 77, 115, 0.06);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.calendar-room-select select:focus {
+    border-color: #2f6db2;
+    box-shadow: 0 0 0 0.2rem rgba(47, 109, 178, 0.14);
+}
+
+@media (max-width: 575.98px) {
+    .calendar-filter-row {
+        justify-content: stretch;
+    }
+
+    .calendar-room-filter {
+        width: 100%;
+    }
+}
 </style>
 <!-- Hero Section -->
     <section id="hero" class="hero section p-0">
@@ -259,7 +320,19 @@ body {
       </div><!-- End Section Title -->
 
       <div class="container">
-
+        <div class="calendar-filter-row">
+            <div class="calendar-room-filter">
+                <select id="calendarRoom" class="form-select" name="ruang_id">
+                  <option value="">Semua Ruang</option>
+                  <?php
+                      foreach ($ruangdata as $item) {
+                          $selected = ($ruang_id ?? '') === $item['kode_ruang'] ? ' selected' : '';
+                          echo '<option value="' . esc($item['kode_ruang']) . '"' . $selected . '>' . esc($item['nama_ruang']) . '</option>';
+                      }
+                  ?>
+                </select>
+            </div>
+        </div>
         <div class="d-flex justify-content-center">
           <div class="calendar-container">
             <div id="calendar"></div>

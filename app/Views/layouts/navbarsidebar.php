@@ -87,7 +87,7 @@
             </a>
         </li>
         <li class="menu-item active-menu-peminjaman-ruang-admin">
-            <a href="#" class="menu-link">
+            <a href="<?= base_url('peminjaman-ruang-admin') ?>" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-pencil"></i>
                 <div data-i18n="Analytics">Peminjaman Ruang</div>
             </a>

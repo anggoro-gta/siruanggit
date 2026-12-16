@@ -273,6 +273,7 @@ class PeminjamanRuang extends Model
                 'tb_pinjamruang.tgljamacaramulai',
                 'tb_pinjamruang.tgljamacaraselesai',
                 'tb_pinjamruang.namaorganisasi',
+                'tb_pinjamruang.kode_ruang',
                 'ms_ruang.nama_ruang'
             ])
             ->where('tb_pinjamruang.isverifikasi', 1);

@@ -340,7 +340,7 @@
 
         ToastSuccess.fire({
             icon: 'error',
-            title: <?= json_encode($flashSuccess) ?>
+            title: <?= json_encode($flashError) ?>
         });
     </script>
     <?php endif; ?>

@@ -372,6 +372,15 @@
                 <?php
                 } 
                 ?>
+                <?php if ($row['isverifikasi'] === '1') : ?>
+                <form method="POST" action="<?= base_url('verifikasi-peminjaman-ruang/resend-whatsapp') ?>" class="mt-2">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= esc($row['id']) ?>">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bx bxl-whatsapp me-1"></i> Kirim Ulang WhatsApp
+                    </button>
+                </form>
+                <?php endif; ?>
             </div>
             <?php
                 } else {

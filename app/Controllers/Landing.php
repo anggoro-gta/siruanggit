@@ -36,6 +36,8 @@ class Landing extends BaseController
         $getpertanyaan = $this->pertanyaan->getAll();    
         $getkontakkami = $this->kontakkami->getAll();
         $getruang = $this->ruang->getAll();
+        $ruangId = trim((string) $this->request->getGet('ruang_id'));
+        // Semua event dikirim sekali agar filter ruang dapat berjalan tanpa reload.
         $getjadwal = $this->peminjamanRuang->getPublicCalendarEvents();
 
         $dataRuangan = [];
@@ -73,6 +75,7 @@ class Landing extends BaseController
             'pertanyaandata' => $getpertanyaan,
             'kontakkamidata' => $getkontakkami,
             'ruangdata'    => $getruang,
+            'ruang_id'     => $ruangId,
             'dataRuangan'  => $dataRuangan,
             'jadwaldata'   => $getjadwal,
         ];

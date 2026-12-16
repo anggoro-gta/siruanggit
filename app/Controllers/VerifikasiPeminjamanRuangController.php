@@ -5,17 +5,20 @@ namespace App\Controllers;
 
 use App\Models\PeminjamanRuang;
 use App\Models\Ruang;
+use App\Libraries\PingmojiWhatsApp;
 
 class VerifikasiPeminjamanRuangController extends BaseController
 {
     protected $pinjam_ruang;
     protected $ruang;
+    protected $pingmoji;
     protected $userId = null;
 
     public function __construct()
     {
         $this->pinjam_ruang = new PeminjamanRuang();
         $this->ruang = new Ruang();
+        $this->pingmoji = new PingmojiWhatsApp();
         $this->userId = function_exists('user') ? (user()->id ?? null) : null;
     }
 
@@ -587,7 +590,14 @@ class VerifikasiPeminjamanRuangController extends BaseController
 
             $db->transCommit();
 
-            return redirect()->to('/verifikasi-peminjaman-ruang')->with('success', 'Berhasil verifikasi peminjaman ruang.');
+            $message = 'Berhasil verifikasi peminjaman ruang.';
+
+            if ((string) $isverifikasi === '1' && (string) ($existing['isverifikasi'] ?? '') !== '1') {
+                $waResult = $this->sendApprovalWhatsAppNotifications($existing);
+                $message .= ' ' . $waResult['message'];
+            }
+
+            return redirect()->to('/verifikasi-peminjaman-ruang')->with('success', $message);
 
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -596,6 +606,190 @@ class VerifikasiPeminjamanRuangController extends BaseController
 
             return redirect()->back()->withInput()->with('errors', ['general' => $e->getMessage()]);
         }
+    }
+
+    private function sendApprovalWhatsAppNotifications(array $row): array
+    {
+        $jadwal = $this->formatWhatsAppSchedule(
+            $row['tgljamacaramulai'] ?? null,
+            $row['tgljamacaraselesai'] ?? null
+        );
+
+        $namaPeminjam = trim((string) ($row['namapeminjam'] ?? '-')) ?: '-';
+        $namaOrganisasi = trim((string) ($row['namaorganisasi'] ?? '-')) ?: '-';
+        $namaRuang = trim((string) ($row['nama_ruang'] ?? '-')) ?: '-';
+        $acara = trim((string) ($row['acara'] ?? '-')) ?: '-';
+        $catatan = trim((string) ($row['keteranganverifikasi'] ?? ''));
+        $catatanBaris = $catatan !== '' ? ['Catatan: ' . $catatan] : [];
+
+        // Pastikan kontak penanggung jawab tetap tersedia meskipun hasil join
+        // pada query peminjaman tidak mengembalikan kolom kontak ruangan.
+        $namaPenanggungJawab = trim((string) ($row['namapj_ruang'] ?? ''));
+        $teleponPenanggungJawab = trim((string) ($row['telppj_ruang'] ?? ''));
+
+        if (($namaPenanggungJawab === '' || $teleponPenanggungJawab === '') && !empty($row['kode_ruang'])) {
+            $dataRuang = $this->ruang->where('kode_ruang', $row['kode_ruang'])->first();
+
+            if ($dataRuang) {
+                $namaPenanggungJawab = $namaPenanggungJawab !== ''
+                    ? $namaPenanggungJawab
+                    : trim((string) ($dataRuang['namapj'] ?? ''));
+                $teleponPenanggungJawab = $teleponPenanggungJawab !== ''
+                    ? $teleponPenanggungJawab
+                    : trim((string) ($dataRuang['telppj'] ?? ''));
+            }
+        }
+
+        $messagePeminjam = implode("\n", [
+            'Halo ' . $namaPeminjam . ',',
+            '',
+            'Usulan peminjaman ruang *DISETUJUI*',
+            '',
+            'Acara: ' . $acara,
+            'Jadwal: ' . $jadwal,
+            'Nama Ruang: ' . $namaRuang,
+            '',
+            'Untuk informasi lebih lanjut dapat menghubungi nomor ini, terima kasih.',
+        ]);
+
+        $messagePenanggungJawab = implode("\n", [
+            'Halo ' . ($namaPenanggungJawab ?: 'Penanggung Jawab Ruangan') . ',',
+            '',
+            'Usulan peminjaman ruang telah DISETUJUI.',
+            '',
+            'Nama Ruang: ' . $namaRuang,
+            'Pemohon: ' . $namaPeminjam,
+            'No. HP pemohon: ' . ($row['nohp'] ?? '-'),
+            'Organisasi: ' . $namaOrganisasi,
+            'Jadwal: ' . $jadwal,
+            '',
+            'Untuk informasi lebih lanjut dapat menghubungi nomor ini, terima kasih.',
+        ]);
+
+        $recipients = [
+            'peminjam' => [
+                'phone' => $row['nohp'] ?? '',
+                'message' => $messagePeminjam,
+            ],
+            'penanggung jawab ruangan' => [
+                'phone' => $teleponPenanggungJawab,
+                'message' => $messagePenanggungJawab,
+            ],
+        ];
+
+        $sent = 0;
+        $failures = [];
+
+        foreach ($recipients as $label => $recipient) {
+            $result = $this->pingmoji->sendMessage((string) $recipient['phone'], $recipient['message']);
+
+            if ($result['success'] === true) {
+                $sent++;
+                continue;
+            }
+
+            $failures[] = $label . ': ' . $result['message'];
+            log_message('error', 'Pingmoji gagal mengirim notifikasi {label}: {message}', [
+                'label' => $label,
+                'message' => $result['message'],
+            ]);
+        }
+
+        if ($failures === []) {
+            return [
+                'success' => true,
+                'message' => 'Notifikasi WhatsApp sedang dikirim',
+            ];
+        }
+
+        return [
+            'success' => false,
+            'message' => 'WhatsApp terkirim ke ' . $sent . ' penerima, tetapi gagal: ' . implode('; ', $failures),
+        ];
+    }
+
+    private function formatWhatsAppSchedule(?string $start, ?string $end): string
+    {
+        $startTimestamp = $start ? strtotime($start) : false;
+        $endTimestamp = $end ? strtotime($end) : false;
+
+        if ($startTimestamp === false && $endTimestamp === false) {
+            return '-';
+        }
+
+        if ($startTimestamp === false) {
+            return $this->formatIndonesianDateTime($endTimestamp);
+        }
+
+        if ($endTimestamp === false) {
+            return $this->formatIndonesianDateTime($startTimestamp);
+        }
+
+        if ($startTimestamp === $endTimestamp) {
+            return $this->formatIndonesianDateTime($startTimestamp);
+        }
+
+        $startDate = date('Y-m-d', $startTimestamp);
+        $endDate = date('Y-m-d', $endTimestamp);
+
+        if ($startDate === $endDate) {
+            return $this->formatIndonesianDate($startTimestamp)
+                . ' ' . date('H:i', $startTimestamp)
+                . ' - ' . date('H:i', $endTimestamp);
+        }
+
+        return $this->formatIndonesianDateTime($startTimestamp)
+            . ' s.d. ' . $this->formatIndonesianDateTime($endTimestamp);
+    }
+
+    private function formatIndonesianDateTime(int $timestamp): string
+    {
+        return $this->formatIndonesianDate($timestamp) . ' ' . date('H:i', $timestamp);
+    }
+
+    private function formatIndonesianDate(int $timestamp): string
+    {
+        $months = [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ];
+
+        return date('j', $timestamp) . ' '
+            . $months[(int) date('n', $timestamp)] . ' '
+            . date('Y', $timestamp);
+    }
+
+    public function resendWhatsApp()
+    {
+        $id = (int) $this->request->getPost('id');
+
+        if (!$id) {
+            return redirect()->back()->with('error', 'Data peminjaman tidak valid.');
+        }
+
+        $row = $this->pinjam_ruang->getById($id);
+
+        if (!$row) {
+            return redirect()->back()->with('error', 'Data peminjaman tidak ditemukan.');
+        }
+
+        if ((string) ($row['isverifikasi'] ?? '') !== '1') {
+            return redirect()->back()->with('error', 'WhatsApp hanya dapat dikirim untuk peminjaman yang disetujui.');
+        }
+
+        $result = $this->sendApprovalWhatsAppNotifications($row);
+
+        return redirect()->back()->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 
     public function cancel()

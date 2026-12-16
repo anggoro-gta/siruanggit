@@ -671,6 +671,40 @@
   <script>
     document.addEventListener('DOMContentLoaded', function() {
       const calendarEl = document.getElementById('calendar');
+      const calendarEvents = <?= json_encode(array_map(static function (array $jadwal): array {
+        $warna = [
+          ['backgroundColor' => '#2563eb', 'borderColor' => '#1d4ed8'],
+          ['backgroundColor' => '#16a34a', 'borderColor' => '#15803d'],
+          ['backgroundColor' => '#ea580c', 'borderColor' => '#c2410c'],
+          ['backgroundColor' => '#9333ea', 'borderColor' => '#7e22ce'],
+          ['backgroundColor' => '#0891b2', 'borderColor' => '#0e7490'],
+          ['backgroundColor' => '#db2777', 'borderColor' => '#be185d'],
+        ][((int) $jadwal['id']) % 6];
+
+        $mulai = !empty($jadwal['tgljamacaramulai'])
+          ? date('Y-m-d\TH:i:s', strtotime($jadwal['tgljamacaramulai']))
+          : null;
+        $selesai = !empty($jadwal['tgljamacaraselesai'])
+          ? date('Y-m-d\TH:i:s', strtotime($jadwal['tgljamacaraselesai']))
+          : null;
+        $acara = trim((string) ($jadwal['acara'] ?? '-'));
+        $ruang = trim((string) ($jadwal['nama_ruang'] ?? ''));
+        $kodeRuang = trim((string) ($jadwal['kode_ruang'] ?? ''));
+        $namaorganisasi = trim((string) ($jadwal['namaorganisasi'] ?? ''));
+
+        return [
+          'id' => (string) $jadwal['id'],
+          'title' => $namaorganisasi,
+          'namaorganisasi' => $namaorganisasi,
+          'acara' => $acara,
+          'ruang' => $ruang,
+          'kode_ruang' => $kodeRuang,
+          'start' => $mulai,
+          'end' => $selesai,
+          'backgroundColor' => $warna['backgroundColor'],
+          'borderColor' => $warna['borderColor'],
+        ];
+      }, $jadwaldata ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 
       // Inisialisasi FullCalendar
       const calendar = new FullCalendar.Calendar(calendarEl, {
@@ -708,38 +742,7 @@
           hour12: false
         },
 
-        events: <?= json_encode(array_map(static function (array $jadwal): array {
-          $warna = [
-            ['backgroundColor' => '#2563eb', 'borderColor' => '#1d4ed8'],
-            ['backgroundColor' => '#16a34a', 'borderColor' => '#15803d'],
-            ['backgroundColor' => '#ea580c', 'borderColor' => '#c2410c'],
-            ['backgroundColor' => '#9333ea', 'borderColor' => '#7e22ce'],
-            ['backgroundColor' => '#0891b2', 'borderColor' => '#0e7490'],
-            ['backgroundColor' => '#db2777', 'borderColor' => '#be185d'],
-          ][((int) $jadwal['id']) % 6];
-
-          $mulai = !empty($jadwal['tgljamacaramulai'])
-            ? date('Y-m-d\TH:i:s', strtotime($jadwal['tgljamacaramulai']))
-            : null;
-          $selesai = !empty($jadwal['tgljamacaraselesai'])
-            ? date('Y-m-d\TH:i:s', strtotime($jadwal['tgljamacaraselesai']))
-            : null;
-          $acara = trim((string) ($jadwal['acara'] ?? '-'));
-          $ruang = trim((string) ($jadwal['nama_ruang'] ?? ''));
-          $namaorganisasi = trim((string) ($jadwal['namaorganisasi'] ?? ''));
-
-          return [
-            'id' => (string) $jadwal['id'],
-            'title' => $namaorganisasi,
-            'namaorganisasi' => $namaorganisasi,
-            'acara' => $acara,
-            'ruang' => $ruang,
-            'start' => $mulai,
-            'end' => $selesai,
-            'backgroundColor' => $warna['backgroundColor'],
-            'borderColor' => $warna['borderColor'],
-          ];
-        }, $jadwaldata ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
+        events: calendarEvents,
 
         // Handler saat Event diklik
         eventClick: function(info) {
@@ -829,6 +832,25 @@
 
       // Render Kalender ke Layar
       calendar.render();
+
+      const roomFilter = document.getElementById('calendarRoom');
+
+      const filterCalendarByRoom = () => {
+        const selectedRoom = roomFilter?.value ?? '';
+        const filteredEvents = selectedRoom === ''
+          ? calendarEvents
+          : calendarEvents.filter((event) => event.kode_ruang === selectedRoom);
+
+        calendar.removeAllEvents();
+        calendar.addEventSource(filteredEvents);
+      };
+
+      roomFilter?.addEventListener('change', filterCalendarByRoom);
+
+      // Terapkan pilihan awal jika halaman dibuka dengan parameter ruang_id.
+      if (roomFilter?.value) {
+        filterCalendarByRoom();
+      }
 
       // Memaksa kalkulasi ulang ukuran setelah render
       setTimeout(() => {
