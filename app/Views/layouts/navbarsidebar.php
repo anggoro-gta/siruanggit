@@ -86,6 +86,12 @@
                 <div data-i18n="Analytics">Kalender Pinjam Ruang</div>
             </a>
         </li>
+        <li class="menu-item active-menu-peminjaman-ruang-admin">
+            <a href="#" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-pencil"></i>
+                <div data-i18n="Analytics">Peminjaman Ruang</div>
+            </a>
+        </li>
         <!-- <li class="menu-item">
             <a href="/" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-stop-circle"></i>
