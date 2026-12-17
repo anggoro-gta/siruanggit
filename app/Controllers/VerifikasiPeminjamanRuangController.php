@@ -663,7 +663,7 @@ class VerifikasiPeminjamanRuangController extends BaseController
             'Organisasi: ' . $namaOrganisasi,
             'Jadwal: ' . $jadwal,
             '',
-            'Untuk informasi lebih lanjut dapat menghubungi nomor ini, terima kasih.',
+            'Dimohon agar menyiapkan ruangan tersebut untuk informasi lebih lanjut harap menghubungi nomor ini, terima kasih',
         ]);
 
         $recipients = [
